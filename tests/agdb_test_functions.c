@@ -32,10 +32,12 @@
 #include <stdlib.h>
 #endif
 
+#include "agdb_test_functions.h"
 #include "agdb_test_libbfio.h"
 #include "agdb_test_libcerror.h"
 #include "agdb_test_libclocale.h"
 #include "agdb_test_libuna.h"
+#include "agdb_test_unused.h"
 
 /* Retrieves source as a narrow string
  * Returns 1 if successful or -1 on error
@@ -435,6 +437,264 @@ int agdb_test_get_wide_source(
 }
 
 #endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+/* Opens the test IO handle
+ * Returns 1 if successful or -1 on error
+ */
+static int agdb_test_bfio_io_handle_open(
+            intptr_t *io_handle,
+            int access_flags AGDB_TEST_ATTRIBUTE_UNUSED,
+            libcerror_error_t **error AGDB_TEST_ATTRIBUTE_UNUSED )
+{
+	agdb_test_bfio_io_handle_t *test_io_handle = (agdb_test_bfio_io_handle_t *) io_handle;
+
+	AGDB_TEST_UNREFERENCED_PARAMETER( access_flags )
+	AGDB_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( test_io_handle->open_fails != 0 )
+	{
+		return( -1 );
+	}
+	test_io_handle->is_open        = 1;
+	test_io_handle->current_offset = 0;
+
+	return( 1 );
+}
+
+/* Closes the test IO handle
+ * Returns 0 if successful or -1 on error
+ */
+static int agdb_test_bfio_io_handle_close(
+            intptr_t *io_handle,
+            libcerror_error_t **error AGDB_TEST_ATTRIBUTE_UNUSED )
+{
+	agdb_test_bfio_io_handle_t *test_io_handle = (agdb_test_bfio_io_handle_t *) io_handle;
+
+	AGDB_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( test_io_handle->close_fails != 0 )
+	{
+		return( -1 );
+	}
+	test_io_handle->is_open = 0;
+
+	return( 0 );
+}
+
+/* Reads from the test IO handle
+ * Returns the number of bytes read or -1 on error
+ */
+static ssize_t agdb_test_bfio_io_handle_read(
+                intptr_t *io_handle,
+                uint8_t *buffer,
+                size_t size,
+                libcerror_error_t **error AGDB_TEST_ATTRIBUTE_UNUSED )
+{
+	agdb_test_bfio_io_handle_t *test_io_handle = (agdb_test_bfio_io_handle_t *) io_handle;
+
+	AGDB_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( test_io_handle->number_of_reads_before_fail == 0 )
+	{
+		test_io_handle->number_of_reads_before_fail = -1;
+
+		return( -1 );
+	}
+	else if( test_io_handle->number_of_reads_before_fail > 0 )
+	{
+		test_io_handle->number_of_reads_before_fail--;
+	}
+	if( test_io_handle->current_offset >= (off64_t) test_io_handle->data_size )
+	{
+		return( 0 );
+	}
+	if( size > (size_t) ( test_io_handle->data_size - test_io_handle->current_offset ) )
+	{
+		size = (size_t) ( test_io_handle->data_size - test_io_handle->current_offset );
+	}
+	if( memory_copy(
+	     buffer,
+	     &( test_io_handle->data[ test_io_handle->current_offset ] ),
+	     size ) == NULL )
+	{
+		return( -1 );
+	}
+
+	test_io_handle->current_offset += size;
+
+	return( (ssize_t) size );
+}
+
+/* Writes to the test IO handle, which is not supported
+ * Returns -1
+ */
+static ssize_t agdb_test_bfio_io_handle_write(
+                intptr_t *io_handle AGDB_TEST_ATTRIBUTE_UNUSED,
+                const uint8_t *buffer AGDB_TEST_ATTRIBUTE_UNUSED,
+                size_t size AGDB_TEST_ATTRIBUTE_UNUSED,
+                libcerror_error_t **error AGDB_TEST_ATTRIBUTE_UNUSED )
+{
+	AGDB_TEST_UNREFERENCED_PARAMETER( io_handle )
+	AGDB_TEST_UNREFERENCED_PARAMETER( buffer )
+	AGDB_TEST_UNREFERENCED_PARAMETER( size )
+	AGDB_TEST_UNREFERENCED_PARAMETER( error )
+
+	return( -1 );
+}
+
+/* Seeks an offset in the test IO handle
+ * Returns the offset if successful or -1 on error
+ */
+static off64_t agdb_test_bfio_io_handle_seek_offset(
+                intptr_t *io_handle,
+                off64_t offset,
+                int whence,
+                libcerror_error_t **error AGDB_TEST_ATTRIBUTE_UNUSED )
+{
+	agdb_test_bfio_io_handle_t *test_io_handle = (agdb_test_bfio_io_handle_t *) io_handle;
+
+	AGDB_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( test_io_handle->number_of_seeks_before_fail == 0 )
+	{
+		test_io_handle->number_of_seeks_before_fail = -1;
+
+		return( -1 );
+	}
+	else if( test_io_handle->number_of_seeks_before_fail > 0 )
+	{
+		test_io_handle->number_of_seeks_before_fail--;
+	}
+	if( whence == SEEK_CUR )
+	{
+		offset += test_io_handle->current_offset;
+	}
+	else if( whence == SEEK_END )
+	{
+		offset += (off64_t) test_io_handle->data_size;
+	}
+	if( offset < 0 )
+	{
+		return( -1 );
+	}
+	test_io_handle->current_offset = offset;
+
+	return( offset );
+}
+
+/* Determines if the test IO handle exists
+ * Returns 1
+ */
+static int agdb_test_bfio_io_handle_exists(
+            intptr_t *io_handle AGDB_TEST_ATTRIBUTE_UNUSED,
+            libcerror_error_t **error AGDB_TEST_ATTRIBUTE_UNUSED )
+{
+	AGDB_TEST_UNREFERENCED_PARAMETER( io_handle )
+	AGDB_TEST_UNREFERENCED_PARAMETER( error )
+
+	return( 1 );
+}
+
+/* Determines if the test IO handle is open
+ * Returns 1 if open, 0 if not or -1 on error
+ */
+static int agdb_test_bfio_io_handle_is_open(
+            intptr_t *io_handle,
+            libcerror_error_t **error AGDB_TEST_ATTRIBUTE_UNUSED )
+{
+	agdb_test_bfio_io_handle_t *test_io_handle = (agdb_test_bfio_io_handle_t *) io_handle;
+
+	AGDB_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( test_io_handle->is_open_fails != 0 )
+	{
+		return( -1 );
+	}
+	return( test_io_handle->is_open );
+}
+
+/* Retrieves the size of the test IO handle
+ * Returns 1 if successful or -1 on error
+ */
+static int agdb_test_bfio_io_handle_get_size(
+            intptr_t *io_handle,
+            size64_t *size,
+            libcerror_error_t **error AGDB_TEST_ATTRIBUTE_UNUSED )
+{
+	agdb_test_bfio_io_handle_t *test_io_handle = (agdb_test_bfio_io_handle_t *) io_handle;
+
+	AGDB_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( test_io_handle->get_size_fails != 0 )
+	{
+		return( -1 );
+	}
+	*size = (size64_t) test_io_handle->data_size;
+
+	return( 1 );
+}
+
+/* Creates a file IO handle for test data, of which the functions can be made to fail
+ * The file IO handle is not opened
+ * Returns 1 if successful or -1 on error
+ */
+int agdb_test_bfio_io_handle_initialize(
+     libbfio_handle_t **file_io_handle,
+     agdb_test_bfio_io_handle_t *io_handle,
+     const uint8_t *data,
+     size_t data_size,
+     libcerror_error_t **error )
+{
+	static char *function = "agdb_test_bfio_io_handle_initialize";
+
+	if( io_handle == NULL )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+		 LIBCERROR_ARGUMENT_ERROR_INVALID_VALUE,
+		 "%s: invalid IO handle.",
+		 function );
+
+		return( -1 );
+	}
+	memory_set(
+	 io_handle,
+	 0,
+	 sizeof( agdb_test_bfio_io_handle_t ) );
+
+	io_handle->data                        = data;
+	io_handle->data_size                   = data_size;
+	io_handle->number_of_reads_before_fail = -1;
+	io_handle->number_of_seeks_before_fail = -1;
+
+	if( libbfio_handle_initialize(
+	     file_io_handle,
+	     (intptr_t *) io_handle,
+	     NULL,
+	     NULL,
+	     &agdb_test_bfio_io_handle_open,
+	     &agdb_test_bfio_io_handle_close,
+	     &agdb_test_bfio_io_handle_read,
+	     &agdb_test_bfio_io_handle_write,
+	     &agdb_test_bfio_io_handle_seek_offset,
+	     &agdb_test_bfio_io_handle_exists,
+	     &agdb_test_bfio_io_handle_is_open,
+	     &agdb_test_bfio_io_handle_get_size,
+	     LIBBFIO_FLAG_IO_HANDLE_NON_MANAGED,
+	     error ) != 1 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+		 LIBCERROR_RUNTIME_ERROR_INITIALIZE_FAILED,
+		 "%s: unable to create file IO handle.",
+		 function );
+
+		return( -1 );
+	}
+	return( 1 );
+}
 
 /* Creates a file IO handle for test data
  * Returns 1 if successful or -1 on error

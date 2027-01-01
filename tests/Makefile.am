@@ -405,6 +405,7 @@ agdb_test_tools_info_handle_SOURCES = \
 	agdb_test_functions.c agdb_test_functions.h \
 	agdb_test_getopt.c agdb_test_getopt.h \
 	agdb_test_libagdb.h \
+	agdb_test_libbfio.h \
 	agdb_test_libcerror.h \
 	agdb_test_libclocale.h \
 	agdb_test_libuna.h \
@@ -427,6 +428,7 @@ agdb_test_tools_output_SOURCES = \
 	../agdbtools/agdbtools_output.c ../agdbtools/agdbtools_output.h \
 	agdb_test_libcerror.h \
 	agdb_test_macros.h \
+	agdb_test_memory.h \
 	agdb_test_tools_output.c \
 	agdb_test_unused.h
 
@@ -439,6 +441,7 @@ agdb_test_tools_signal_SOURCES = \
 	../agdbtools/agdbtools_signal.c ../agdbtools/agdbtools_signal.h \
 	agdb_test_libcerror.h \
 	agdb_test_macros.h \
+	agdb_test_memory.h \
 	agdb_test_tools_signal.c \
 	agdb_test_unused.h
 

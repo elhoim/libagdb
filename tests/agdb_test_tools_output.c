@@ -33,11 +33,70 @@
 #include <stdlib.h>
 #endif
 
+#if defined( HAVE_GNU_DL_DLSYM ) && defined( __GNUC__ )
+#if !defined( __USE_GNU )
+#define __USE_GNU
+#define AGDB_TEST_DEFINITION_GNU
+#endif
+
+#include <dlfcn.h>
+
+#if defined( AGDB_TEST_DEFINITION_GNU )
+#undef __USE_GNU
+#undef AGDB_TEST_DEFINITION_GNU
+#endif
+#endif /* defined( HAVE_GNU_DL_DLSYM ) && defined( __GNUC__ ) */
+
 #include "agdb_test_libcerror.h"
 #include "agdb_test_macros.h"
+#include "agdb_test_memory.h"
 #include "agdb_test_unused.h"
 
 #include "../agdbtools/agdbtools_output.h"
+
+#if defined( HAVE_AGDB_TEST_MEMORY )
+
+static int (*agdb_test_real_setvbuf)(FILE *, char *, int, size_t) = NULL;
+int agdb_test_setvbuf_attempts_before_fail                        = -1;
+
+/* Custom setvbuf for testing error cases
+ * Returns 0 if successful or non-zero on error
+ */
+int setvbuf(
+     FILE *stream,
+     char *buffer,
+     int mode,
+     size_t size )
+{
+	if( agdb_test_real_setvbuf == NULL )
+	{
+		agdb_test_real_setvbuf = dlsym(
+		                          RTLD_NEXT,
+		                          "setvbuf" );
+
+		if( agdb_test_real_setvbuf == NULL )
+		{
+			return( -1 );
+		}
+	}
+	if( agdb_test_setvbuf_attempts_before_fail == 0 )
+	{
+		agdb_test_setvbuf_attempts_before_fail = -1;
+
+		return( -1 );
+	}
+	else if( agdb_test_setvbuf_attempts_before_fail > 0 )
+	{
+		agdb_test_setvbuf_attempts_before_fail--;
+	}
+	return( agdb_test_real_setvbuf(
+	         stream,
+	         buffer,
+	         mode,
+	         size ) );
+}
+
+#endif /* defined( HAVE_AGDB_TEST_MEMORY ) */
 
 /* Tests the agdbtools_output_initialize function
  * Returns 1 if successful or 0 if not
@@ -47,6 +106,10 @@ int agdb_test_tools_output_initialize(
 {
 	libcerror_error_t *error = NULL;
 	int result               = 0;
+
+#if defined( HAVE_AGDB_TEST_MEMORY )
+	int test_number          = 0;
+#endif
 
 	result = agdbtools_output_initialize(
 	          _IONBF,
@@ -60,6 +123,59 @@ int agdb_test_tools_output_initialize(
 	AGDB_TEST_ASSERT_IS_NULL(
 	 "error",
 	 error );
+
+	/* Test error cases
+	 */
+	result = agdbtools_output_initialize(
+	          -1,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_AGDB_TEST_MEMORY )
+
+	/* Test agdbtools_output_initialize with setvbuf failing for stdout and for stderr
+	 */
+	for( test_number = 0;
+	     test_number < 2;
+	     test_number++ )
+	{
+		agdb_test_setvbuf_attempts_before_fail = test_number;
+
+		result = agdbtools_output_initialize(
+		          _IONBF,
+		          &error );
+
+		if( agdb_test_setvbuf_attempts_before_fail != -1 )
+		{
+			agdb_test_setvbuf_attempts_before_fail = -1;
+		}
+		else
+		{
+			AGDB_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			AGDB_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_AGDB_TEST_MEMORY ) */
 
 	return( 1 );
 

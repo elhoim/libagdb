@@ -30,6 +30,10 @@
 #include <stdlib.h>
 #endif
 
+#if defined( HAVE_STRING_H ) || defined( WINAPI )
+#include <string.h>
+#endif
+
 #include "agdb_test_libcerror.h"
 #include "agdb_test_macros.h"
 #include "agdb_test_memory.h"
@@ -48,6 +52,10 @@ int agdb_test_tools_getopt_get_options_string(
 		{ 'v', NULL, "verbose output to stderr" },
 		{ 'V', NULL, "print version" },
 		{ 0, "source", "the source file" },
+	};
+
+	agdbtools_option_t options_with_argument[ ] = {
+		{ 'c', "codepage", "codepage of ASCII strings" },
 	};
 
 	system_character_t options_string[ 32 ] = { 0 };
@@ -119,6 +127,54 @@ int agdb_test_tools_getopt_get_options_string(
 	 "result",
 	 result,
 	 -1 );
+
+	/* Test an option with an argument, with an options string that is too small
+	 * for the identifier, the separator and the end of string character
+	 */
+	for( options_string_index = 0;
+	     options_string_index < 3;
+	     options_string_index++ )
+	{
+		options_string[ options_string_index ] = (system_character_t) 'z';
+
+		result = agdbtools_getopt_get_options_string(
+		          options_with_argument,
+		          1,
+		          options_string,
+		          options_string_index );
+
+		AGDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		/* Nothing is written beyond the size of the options string
+		 */
+		AGDB_TEST_ASSERT_EQUAL_INT(
+		 "options_string[ options_string_index ]",
+		 (int) options_string[ options_string_index ],
+		 (int) 'z' );
+	}
+	result = agdbtools_getopt_get_options_string(
+	          options_with_argument,
+	          1,
+	          options_string,
+	          3 );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = system_string_compare(
+	          options_string,
+	          _SYSTEM_STRING( "c:" ),
+	          3 );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
 
 	return( 1 );
 
@@ -274,6 +330,118 @@ int agdb_test_tools_getopt_usage_fprint(
 	return( 1 );
 }
 
+/* Tests the agdbtools_getopt_usage_fprint function with options that require line wrapping
+ * Returns 1 if successful or 0 if not
+ */
+int agdb_test_tools_getopt_usage_fprint_wrapped(
+     void )
+{
+	agdbtools_option_t options[ ] = {
+		{ 'a', "first_argument_name_of_some_length", "the first" },
+		{ 'b', "second_argument_name_of_some_length", "the second" },
+		{ 'c', "x", "the third" },
+		{ 0, "positional_argument_with_a_name_that_is_longer_than_a_line_of_eighty_characters", "the source" },
+	};
+	agdbtools_option_t flag_options[ ] = {
+		{ 'h', NULL, "shows this help" },
+		{ 'v', NULL, "verbose" },
+	};
+	char output[ 1024 ];
+
+	FILE *stream      = NULL;
+	size_t read_count = 0;
+	int result        = 0;
+
+	stream = file_stream_open(
+	          "agdb_test_tools_getopt.log",
+	          FILE_STREAM_OPEN_WRITE );
+
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "stream",
+	 stream );
+
+	agdbtools_getopt_usage_fprint(
+	 stream,
+	 "agdbinfo",
+	 NULL,
+	 options,
+	 4 );
+
+	/* A program name so long that the options without an argument do not fit on the first line
+	 */
+	agdbtools_getopt_usage_fprint(
+	 stream,
+	 "a_program_name_that_is_so_long_that_the_options_do_not_fit_on_the_line",
+	 NULL,
+	 flag_options,
+	 2 );
+
+	result = file_stream_close(
+	          stream );
+
+	stream = NULL;
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Read the output in text mode so that end of line characters are the same on all platforms
+	 */
+	stream = file_stream_open(
+	          "agdb_test_tools_getopt.log",
+	          FILE_STREAM_OPEN_READ );
+
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "stream",
+	 stream );
+
+	read_count = file_stream_read(
+	              stream,
+	              output,
+	              1023 );
+
+	output[ read_count ] = 0;
+
+	result = file_stream_close(
+	          stream );
+
+	stream = NULL;
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* The second option with an argument and the positional argument are on a new line,
+	 * the third option fits on the line of the second
+	 */
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "usage",
+	 strstr(
+	  output,
+	  "Usage: agdbinfo [ -a first_argument_name_of_some_length ]\n"
+	  "                [ -b second_argument_name_of_some_length ] [ -c x ]\n"
+	  "                positional_argument_with_a_name_that_is_longer_than_a_line_of_eighty_characters\n\n" ) );
+
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "usage",
+	 strstr(
+	  output,
+	  "Usage: a_program_name_that_is_so_long_that_the_options_do_not_fit_on_the_line\n"
+	  "                                                                              [ -hv ]\n\n" ) );
+
+	return( 1 );
+
+on_error:
+	if( stream != NULL )
+	{
+		file_stream_close(
+		 stream );
+	}
+	return( 0 );
+}
+
 #if !defined( HAVE_GETOPT )
 
 /* Tests the agdbtools_getopt function
@@ -402,6 +570,10 @@ int main(
 	AGDB_TEST_RUN(
 	 "agdbtools_getopt_usage_fprint",
 	 agdb_test_tools_getopt_usage_fprint );
+
+	AGDB_TEST_RUN(
+	 "agdbtools_getopt_usage_fprint with line wrapping",
+	 agdb_test_tools_getopt_usage_fprint_wrapped );
 
 #if !defined( HAVE_GETOPT )
 

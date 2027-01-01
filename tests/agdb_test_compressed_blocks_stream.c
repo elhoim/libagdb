@@ -443,6 +443,162 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libagdb_compressed_blocks_stream_initialize function with a list that cannot be read
+ * Returns 1 if successful or 0 if not
+ */
+int agdb_test_compressed_blocks_stream_initialize_with_invalid_list(
+     void )
+{
+	/* Values of 0 used as a list without an elements array
+	 */
+	intptr_t empty_list[ 64 ];
+
+	libagdb_io_handle_t *io_handle              = NULL;
+	libcerror_error_t *error                    = NULL;
+	libfdata_list_t *compressed_blocks_list     = NULL;
+	libfdata_stream_t *compressed_blocks_stream = NULL;
+	int result                                  = 0;
+
+	/* Initialize test
+	 */
+	memory_set(
+	 empty_list,
+	 0,
+	 sizeof( intptr_t ) * 64 );
+
+	result = libagdb_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfdata_list_initialize(
+	          &compressed_blocks_list,
+	          (intptr_t *) io_handle,
+	          NULL,
+	          NULL,
+	          NULL,
+	          NULL,
+	          LIBFDATA_DATA_HANDLE_FLAG_NON_MANAGED,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* A list with an element that was never set
+	 */
+	result = libfdata_list_resize(
+	          compressed_blocks_list,
+	          1,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test error cases: the number of elements cannot be retrieved
+	 */
+	result = libagdb_compressed_blocks_stream_initialize(
+	          &compressed_blocks_stream,
+	          (libfdata_list_t *) empty_list,
+	          NULL,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	AGDB_TEST_ASSERT_IS_NULL(
+	 "compressed_blocks_stream",
+	 compressed_blocks_stream );
+
+	/* Test error cases: the mapped size of an element cannot be retrieved
+	 */
+	result = libagdb_compressed_blocks_stream_initialize(
+	          &compressed_blocks_stream,
+	          compressed_blocks_list,
+	          NULL,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	AGDB_TEST_ASSERT_IS_NULL(
+	 "compressed_blocks_stream",
+	 compressed_blocks_stream );
+
+	/* Clean up
+	 */
+	result = libfdata_list_free(
+	          &compressed_blocks_list,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libagdb_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( compressed_blocks_stream != NULL )
+	{
+		libfdata_stream_free(
+		 &compressed_blocks_stream,
+		 NULL );
+	}
+	if( compressed_blocks_list != NULL )
+	{
+		libfdata_list_free(
+		 &compressed_blocks_list,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libagdb_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBAGDB_DLL_IMPORT ) */
 
 /* The main program
@@ -465,6 +621,10 @@ int main(
 	AGDB_TEST_RUN(
 	 "libagdb_compressed_blocks_stream_initialize",
 	 agdb_test_compressed_blocks_stream_initialize );
+
+	AGDB_TEST_RUN(
+	 "libagdb_compressed_blocks_stream_initialize with invalid list",
+	 agdb_test_compressed_blocks_stream_initialize_with_invalid_list );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBAGDB_DLL_IMPORT ) */
 

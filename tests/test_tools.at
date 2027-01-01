@@ -247,3 +247,48 @@ RUN_TEST_AGDBTOOL_AND_COMPARE_STDOUT(
   [agdbinfo],
   [],
   test_inputs_agdbinfo)
+
+AT_SETUP([agdbinfo usage, version and invalid arguments])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}"])
+
+AT_CHECK([ath_fn_run_agdbtools_binary agdbinfo -h], [0], [stdout], [ignore])
+AT_CHECK([grep "Usage: agdbinfo" stdout], [0], [ignore])
+
+AT_CHECK([ath_fn_run_agdbtools_binary agdbinfo -V], [0], [stdout], [ignore])
+AT_CHECK([grep "Report issues via:" stdout], [0], [ignore])
+
+AT_CHECK([ath_fn_run_agdbtools_binary agdbinfo], [1], [stdout], [stderr])
+AT_CHECK([grep "Missing source file" stderr], [0], [ignore])
+
+AT_CHECK([ath_fn_run_agdbtools_binary agdbinfo -x], [1], [stdout], [stderr])
+AT_CHECK([grep "Invalid argument" stderr], [0], [ignore])
+
+AT_CHECK([ath_fn_run_agdbtools_binary agdbinfo missing_file], [1], [stdout], [stderr])
+AT_CHECK([grep "Unable to open source file" stderr], [0], [ignore])
+
+AT_CLEANUP
+
+AT_SETUP([agdbinfo with test data])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}"])
+
+dnl The test data is not part of the source distribution
+AT_SKIP_IF(
+  [test ! -f "${abs_srcdir}/data/file.3"])
+
+AT_CHECK([cp "${abs_srcdir}/data/file.3" superfetch.db && chmod u+w superfetch.db])
+
+AT_CHECK([ath_fn_run_agdbtools_binary agdbinfo -v superfetch.db], [0], [stdout], [ignore])
+AT_CHECK([grep "Number of volumes.*: 1" stdout], [0], [ignore])
+AT_CHECK([grep "Executable filename.*: abc" stdout], [0], [ignore])
+
+dnl Replace the first character of the volume device path with an unpaired UTF-16 low surrogate
+AT_CHECK([printf '\000\334' | dd of=superfetch.db bs=1 seek=136 conv=notrunc], [0], [ignore], [ignore])
+
+AT_CHECK([ath_fn_run_agdbtools_binary agdbinfo superfetch.db], [1], [stdout], [stderr])
+AT_CHECK([grep "Unable to print file information" stderr], [0], [ignore])
+
+AT_CLEANUP

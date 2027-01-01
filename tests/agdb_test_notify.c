@@ -27,10 +27,64 @@
 #include <stdlib.h>
 #endif
 
+#if defined( HAVE_GNU_DL_DLSYM ) && defined( __GNUC__ )
+#if !defined( __USE_GNU )
+#define __USE_GNU
+#define AGDB_TEST_DEFINITION_GNU
+#endif
+
+#include <dlfcn.h>
+
+#if defined( AGDB_TEST_DEFINITION_GNU )
+#undef __USE_GNU
+#undef AGDB_TEST_DEFINITION_GNU
+#endif
+#endif /* defined( HAVE_GNU_DL_DLSYM ) && defined( __GNUC__ ) */
+
 #include "agdb_test_libagdb.h"
 #include "agdb_test_libcerror.h"
 #include "agdb_test_macros.h"
+#include "agdb_test_memory.h"
 #include "agdb_test_unused.h"
+
+#if defined( HAVE_AGDB_TEST_MEMORY )
+
+static int (*agdb_test_real_fclose)(FILE *) = NULL;
+int agdb_test_fclose_attempts_before_fail   = -1;
+
+/* Custom fclose for testing error cases
+ * The stream is not closed when the function fails, so that it can be closed later
+ * Returns 0 if successful or EOF on error
+ */
+int fclose(
+     FILE *stream )
+{
+	if( agdb_test_real_fclose == NULL )
+	{
+		agdb_test_real_fclose = dlsym(
+		                         RTLD_NEXT,
+		                         "fclose" );
+
+		if( agdb_test_real_fclose == NULL )
+		{
+			return( EOF );
+		}
+	}
+	if( agdb_test_fclose_attempts_before_fail == 0 )
+	{
+		agdb_test_fclose_attempts_before_fail = -1;
+
+		return( EOF );
+	}
+	else if( agdb_test_fclose_attempts_before_fail > 0 )
+	{
+		agdb_test_fclose_attempts_before_fail--;
+	}
+	return( agdb_test_real_fclose(
+	         stream ) );
+}
+
+#endif /* defined( HAVE_AGDB_TEST_MEMORY ) */
 
 /* Tests the libagdb_notify_set_verbose function
  * Returns 1 if successful or 0 if not
@@ -190,6 +244,99 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_AGDB_TEST_MEMORY )
+
+/* Tests the libagdb_notify_set_stream and libagdb_notify_stream_close functions with fclose failing
+ * Returns 1 if successful or 0 if not
+ */
+int agdb_test_notify_stream_close_with_failing_fclose(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+
+	/* Initialize test
+	 */
+	result = libagdb_notify_stream_open(
+	          "notify_stream.log",
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test error cases
+	 */
+	agdb_test_fclose_attempts_before_fail = 0;
+
+	result = libagdb_notify_stream_close(
+	          &error );
+
+	if( agdb_test_fclose_attempts_before_fail != -1 )
+	{
+		agdb_test_fclose_attempts_before_fail = -1;
+	}
+	else
+	{
+		AGDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		AGDB_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		/* The stream opened by the library is closed first when another stream is set
+		 */
+		agdb_test_fclose_attempts_before_fail = 0;
+
+		result = libagdb_notify_set_stream(
+		          NULL,
+		          &error );
+
+		AGDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		AGDB_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libagdb_notify_stream_close(
+		          &error );
+
+		AGDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+	}
+	return( 1 );
+
+on_error:
+	agdb_test_fclose_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	libagdb_notify_stream_close(
+	 NULL );
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_AGDB_TEST_MEMORY ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -220,6 +367,14 @@ int main(
 	AGDB_TEST_RUN(
 	 "libagdb_notify_stream_close",
 	 agdb_test_notify_stream_close )
+
+#if defined( HAVE_AGDB_TEST_MEMORY )
+
+	AGDB_TEST_RUN(
+	 "libagdb_notify_stream_close with failing fclose",
+	 agdb_test_notify_stream_close_with_failing_fclose )
+
+#endif /* defined( HAVE_AGDB_TEST_MEMORY ) */
 
 	return( EXIT_SUCCESS );
 
