@@ -1,7 +1,7 @@
 /*
  * Common output functions for the agdbtools
  *
- * Copyright (C) 2014-2026, Joachim Metz <joachim.metz@gmail.com>
+ * Copyright (C) 2014-2027, Joachim Metz <joachim.metz@gmail.com>
  *
  * Refer to AUTHORS for acknowledgements.
  *
@@ -100,7 +100,7 @@ void agdbtools_output_copyright_fprint(
 	}
 	fprintf(
 	 stream,
-	 _( "Copyright (C) 2014-2026, %s.\n" ),
+	 _( "Copyright (C) 2014-2027, %s.\n" ),
 	 _( "Joachim Metz" ) );
 
 	fprintf(

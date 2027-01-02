@@ -1,7 +1,7 @@
 /*
  * Library io_handle type test program
  *
- * Copyright (C) 2014-2026, Joachim Metz <joachim.metz@gmail.com>
+ * Copyright (C) 2014-2027, Joachim Metz <joachim.metz@gmail.com>
  *
  * Refer to AUTHORS for acknowledgements.
  *
@@ -22,26 +22,19 @@
 #include <common.h>
 #include <byte_stream.h>
 #include <file_stream.h>
-#include <memory.h>
 #include <types.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
 #include <stdlib.h>
 #endif
 
-#if defined( __GNUC__ ) && !defined( LIBAGDB_DLL_IMPORT )
 #include "agdb_test_functions.h"
-#include "agdb_test_libbfio.h"
-#include "agdb_test_libfdata.h"
-#endif
-
 #include "agdb_test_libagdb.h"
 #include "agdb_test_libcerror.h"
 #include "agdb_test_macros.h"
 #include "agdb_test_memory.h"
 #include "agdb_test_unused.h"
 
-#include "../libagdb/libagdb_definitions.h"
 #include "../libagdb/libagdb_io_handle.h"
 
 #if defined( __GNUC__ ) && !defined( LIBAGDB_DLL_IMPORT )
@@ -939,7 +932,7 @@ on_error:
 int agdb_test_io_handle_read_segment_data(
      void )
 {
-	uint8_t file_data[ 16 ] = "0123456789abcdef";
+	uint8_t file_data[ 16 ]          = "0123456789abcdef";
 	uint8_t segment_data[ 16 ];
 
 	libbfio_handle_t *file_io_handle = NULL;
@@ -1082,7 +1075,7 @@ on_error:
 int agdb_test_io_handle_seek_segment_offset(
      void )
 {
-	uint8_t file_data[ 16 ] = "0123456789abcdef";
+	uint8_t file_data[ 16 ]          = "0123456789abcdef";
 
 	libbfio_handle_t *file_io_handle = NULL;
 	libcerror_error_t *error         = NULL;
