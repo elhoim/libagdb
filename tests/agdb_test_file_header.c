@@ -1,7 +1,7 @@
 /*
  * Library file_header type test program
  *
- * Copyright (C) 2014-2026, Joachim Metz <joachim.metz@gmail.com>
+ * Copyright (C) 2014-2027, Joachim Metz <joachim.metz@gmail.com>
  *
  * Refer to AUTHORS for acknowledgements.
  *
@@ -952,6 +952,9 @@ int main(
 
 	return( EXIT_SUCCESS );
 
+#if defined( __GNUC__ ) && !defined( LIBAGDB_DLL_IMPORT )
+
 on_error:
 	return( EXIT_FAILURE );
+#endif
 }

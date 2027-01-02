@@ -1,7 +1,7 @@
 /*
  * Common output functions for the agdbtools
  *
- * Copyright (C) 2014-2026, Joachim Metz <joachim.metz@gmail.com>
+ * Copyright (C) 2014-2027, Joachim Metz <joachim.metz@gmail.com>
  *
  * Refer to AUTHORS for acknowledgements.
  *
@@ -40,6 +40,10 @@ int agdbtools_output_initialize(
 {
 	static char *function = "agdbtools_output_initialize";
 
+#if !defined( __BORLANDC__ )
+	size_t buffer_size    = 0;
+#endif
+
 	if( ( stdio_mode != _IOFBF )
 	 && ( stdio_mode != _IOLBF )
 	 && ( stdio_mode != _IONBF ) )
@@ -54,11 +58,15 @@ int agdbtools_output_initialize(
 		return( -1 );
 	}
 #if !defined( __BORLANDC__ )
+	if( stdio_mode != _IONBF )
+	{
+		buffer_size = BUFSIZ;
+	}
 	if( setvbuf(
 	     stdout,
 	     NULL,
 	     stdio_mode,
-	     0 ) != 0 )
+	     buffer_size ) != 0 )
 	{
 		libcerror_error_set(
 		 error,
@@ -73,7 +81,7 @@ int agdbtools_output_initialize(
 	     stderr,
 	     NULL,
 	     stdio_mode,
-	     0 ) != 0 )
+	     buffer_size ) != 0 )
 	{
 		libcerror_error_set(
 		 error,
@@ -100,7 +108,7 @@ void agdbtools_output_copyright_fprint(
 	}
 	fprintf(
 	 stream,
-	 _( "Copyright (C) 2014-2026, %s.\n" ),
+	 _( "Copyright (C) 2014-2027, %s.\n" ),
 	 _( "Joachim Metz" ) );
 
 	fprintf(

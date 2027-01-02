@@ -1,7 +1,7 @@
 /*
  * Tools signal functions test program
  *
- * Copyright (C) 2014-2026, Joachim Metz <joachim.metz@gmail.com>
+ * Copyright (C) 2014-2027, Joachim Metz <joachim.metz@gmail.com>
  *
  * Refer to AUTHORS for acknowledgements.
  *
@@ -27,6 +27,7 @@
 #include <stdlib.h>
 #endif
 
+#include "agdb_test_function_hooks.h"
 #include "agdb_test_libcerror.h"
 #include "agdb_test_macros.h"
 #include "agdb_test_unused.h"
@@ -75,7 +76,8 @@ on_error:
 
 #if defined( _MSC_VER )
 
-	/* TODO add tests for agdbtools_signal_initialize_memory_debug */
+	/* TODO add tests for agdbtools_signal_initialize_memory_debug
+	 */
 
 #endif /* defined( _MSC_VER ) */
 
@@ -123,6 +125,36 @@ int agdb_test_tools_signal_attach(
 	libcerror_error_free(
 	 &error );
 
+#if !defined( WINAPI ) && defined( HAVE_AGDB_TEST_FUNCTION_HOOKS )
+
+	/* Test agdbtools_signal_attach with signal failing
+	 */
+	agdb_test_signal_attempts_before_fail = 0;
+
+	result = agdbtools_signal_attach(
+	          agdb_test_tools_signal_handler_function,
+	          &error );
+
+	if( agdb_test_signal_attempts_before_fail != -1 )
+	{
+		agdb_test_signal_attempts_before_fail = -1;
+	}
+	else
+	{
+		AGDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		AGDB_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* !defined( WINAPI ) && defined( HAVE_AGDB_TEST_FUNCTION_HOOKS ) */
+
 	return( 1 );
 
 on_error:
@@ -145,6 +177,19 @@ int agdb_test_tools_signal_detach(
 
 	/* Test regular cases
 	 */
+	result = agdbtools_signal_attach(
+	          agdb_test_tools_signal_handler_function,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	AGDB_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
 	result = agdbtools_signal_detach(
 	          &error );
 
@@ -156,6 +201,48 @@ int agdb_test_tools_signal_detach(
 	AGDB_TEST_ASSERT_IS_NULL(
 	 "error",
 	 error );
+
+#if !defined( WINAPI ) && defined( HAVE_AGDB_TEST_FUNCTION_HOOKS )
+
+	/* Test agdbtools_signal_detach with signal failing
+	 */
+	agdb_test_signal_attempts_before_fail = 0;
+
+	result = agdbtools_signal_detach(
+	          &error );
+
+	if( agdb_test_signal_attempts_before_fail != -1 )
+	{
+		agdb_test_signal_attempts_before_fail = -1;
+	}
+	else
+	{
+		AGDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		AGDB_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Restore the default signal handler
+	 */
+	result = agdbtools_signal_detach(
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	AGDB_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+#endif /* !defined( WINAPI ) && defined( HAVE_AGDB_TEST_FUNCTION_HOOKS ) */
 
 	return( 1 );
 
@@ -187,11 +274,12 @@ int main(
 
 	AGDB_TEST_RUN(
 	 "agdbtools_signal_handler",
-	 agdb_test_tools_signal_handler )
+	 agdb_test_tools_signal_handler );
 
 #if defined( _MSC_VER )
 
-	/* TODO add tests for agdbtools_signal_initialize_memory_debug */
+	/* TODO add tests for agdbtools_signal_initialize_memory_debug
+	 */
 
 #endif /* defined( _MSC_VER ) */
 
@@ -199,15 +287,14 @@ int main(
 
 	AGDB_TEST_RUN(
 	 "agdbtools_signal_attach",
-	 agdb_test_tools_signal_attach )
+	 agdb_test_tools_signal_attach );
 
 	AGDB_TEST_RUN(
 	 "agdbtools_signal_detach",
-	 agdb_test_tools_signal_detach )
+	 agdb_test_tools_signal_detach );
 
 	return( EXIT_SUCCESS );
 
 on_error:
 	return( EXIT_FAILURE );
 }
-

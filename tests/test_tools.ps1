@@ -1,6 +1,7 @@
 # Tests tools functions and types.
 
-$ToolsTests = "info_handle output signal"
+$ToolsTests = "getopt info_handle output signal"
+# TODO: read options sets from project.ini
 $OptionSets = "" -split " "
 
 . .\test_functions.ps1
