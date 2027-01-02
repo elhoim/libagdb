@@ -1536,6 +1536,208 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libagdb_internal_file_information_read_file_io_handle function with a path size that exceeds the maximum
+ * Returns 1 if successful or 0 if not
+ */
+int agdb_test_internal_file_information_read_file_io_handle_with_oversized_path(
+     void )
+{
+	uint8_t data[ 52 ];
+
+	libagdb_file_information_t *file_information = NULL;
+	libagdb_io_handle_t *io_handle               = NULL;
+	libbfio_handle_t *file_io_handle             = NULL;
+	libcerror_error_t *error                     = NULL;
+	libfdata_stream_t *data_stream               = NULL;
+	ssize64_t read_count                         = 0;
+	int element_index                            = 0;
+	int result                                   = 0;
+
+	/* Initialize test
+	 * The path number of characters is stored at offset 28
+	 */
+	memory_set(
+	 data,
+	 0,
+	 52 );
+
+	data[ 31 ] = 0x40;
+
+	result = libagdb_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->file_header_signature       = 0x0000000eUL;
+	io_handle->file_information_entry_size = 52;
+
+	result = libfdata_stream_initialize(
+	          &data_stream,
+	          NULL,
+	          NULL,
+	          NULL,
+	          NULL,
+	          (ssize_t (*)(intptr_t *, intptr_t *, int, int, uint8_t *, size_t, uint32_t, uint8_t, libcerror_error_t **)) &agdb_test_file_information_read_segment_data,
+	          NULL,
+	          (off64_t (*)(intptr_t *, intptr_t *, int, int, off64_t, libcerror_error_t **)) &agdb_test_file_information_seek_segment_offset,
+	          0,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfdata_stream_append_segment(
+	          data_stream,
+	          &element_index,
+	          0,
+	          0,
+	          52,
+	          0,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = agdb_test_open_file_io_handle(
+	          &file_io_handle,
+	          data,
+	          52,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libagdb_file_information_initialize(
+	          &file_information,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test error cases
+	 */
+	read_count = libagdb_internal_file_information_read_file_io_handle(
+	              (libagdb_internal_file_information_t *) file_information,
+	              io_handle,
+	              data_stream,
+	              file_io_handle,
+	              0,
+	              0,
+	              &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT64(
+	 "read_count",
+	 read_count,
+	 (int64_t) -1 );
+
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	/* Reading the path fails as well, hence check that the path size was rejected
+	 */
+	result = libcerror_error_matches(
+	          error,
+	          LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	          LIBCERROR_RUNTIME_ERROR_VALUE_EXCEEDS_MAXIMUM );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	libcerror_error_free(
+	 &error );
+
+	AGDB_TEST_ASSERT_IS_NULL(
+	 "path",
+	 ( (libagdb_internal_file_information_t *) file_information )->path );
+
+	/* Clean up
+	 */
+	result = libagdb_internal_file_information_free(
+	          (libagdb_internal_file_information_t **) &file_information,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = agdb_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libfdata_stream_free(
+	          &data_stream,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libagdb_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_information != NULL )
+	{
+		libagdb_internal_file_information_free(
+		 (libagdb_internal_file_information_t **) &file_information,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( data_stream != NULL )
+	{
+		libfdata_stream_free(
+		 &data_stream,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libagdb_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* Tests the libagdb_internal_file_information_read_path_data function
  * Returns 1 if successful or 0 if not
  */
@@ -1704,6 +1906,93 @@ int agdb_test_internal_file_information_read_path_data(
 
 	libcerror_error_free(
 	 &error );
+
+#if defined( HAVE_AGDB_TEST_MEMORY )
+
+	/* Test error cases: malloc and memcpy failing
+	 */
+	( (libagdb_internal_file_information_t *) file_information )->path_size = 6;
+
+	agdb_test_malloc_attempts_before_fail = 0;
+
+	result = libagdb_internal_file_information_read_path_data(
+	          (libagdb_internal_file_information_t *) file_information,
+	          path_data,
+	          8,
+	          &error );
+
+	if( agdb_test_malloc_attempts_before_fail != -1 )
+	{
+		agdb_test_malloc_attempts_before_fail = -1;
+
+		/* The data was read, free it so that it can be read again
+		 */
+		memory_free(
+		 ( (libagdb_internal_file_information_t *) file_information )->path );
+
+		( (libagdb_internal_file_information_t *) file_information )->path = NULL;
+	}
+	else
+	{
+		AGDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		AGDB_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		AGDB_TEST_ASSERT_IS_NULL(
+		 "path",
+		 ( (libagdb_internal_file_information_t *) file_information )->path );
+	}
+#if defined( OPTIMIZATION_DISABLED )
+
+	/* With optimization the compiler can remove the check of the memcpy return value
+	 */
+	( (libagdb_internal_file_information_t *) file_information )->path_size = 6;
+
+	agdb_test_memcpy_attempts_before_fail = 0;
+
+	result = libagdb_internal_file_information_read_path_data(
+	          (libagdb_internal_file_information_t *) file_information,
+	          path_data,
+	          8,
+	          &error );
+
+	if( agdb_test_memcpy_attempts_before_fail != -1 )
+	{
+		agdb_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		AGDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		AGDB_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		AGDB_TEST_ASSERT_IS_NULL(
+		 "path",
+		 ( (libagdb_internal_file_information_t *) file_information )->path );
+
+		AGDB_TEST_ASSERT_EQUAL_UINT32(
+		 "path_size",
+		 (uint32_t) ( (libagdb_internal_file_information_t *) file_information )->path_size,
+		 (uint32_t) 0 );
+	}
+#endif /* defined( OPTIMIZATION_DISABLED ) */
+#endif /* defined( HAVE_AGDB_TEST_MEMORY ) */
 
 	/* Clean up
 	 */
@@ -2176,6 +2465,10 @@ int main(
 	AGDB_TEST_RUN(
 	 "libagdb_internal_file_information_read_data",
 	 agdb_test_internal_file_information_read_data );
+
+	AGDB_TEST_RUN(
+	 "libagdb_internal_file_information_read_file_io_handle with oversized path",
+	 agdb_test_internal_file_information_read_file_io_handle_with_oversized_path );
 
 	AGDB_TEST_RUN(
 	 "libagdb_internal_file_information_read_path_data",

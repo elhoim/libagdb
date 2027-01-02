@@ -1649,6 +1649,93 @@ int agdb_test_internal_volume_information_read_device_path_data(
 	libcerror_error_free(
 	 &error );
 
+#if defined( HAVE_AGDB_TEST_MEMORY )
+
+	/* Test error cases: malloc and memcpy failing
+	 */
+	( (libagdb_internal_volume_information_t *) volume_information )->device_path_size = 6;
+
+	agdb_test_malloc_attempts_before_fail = 0;
+
+	result = libagdb_internal_volume_information_read_device_path_data(
+	          (libagdb_internal_volume_information_t *) volume_information,
+	          path_data,
+	          8,
+	          &error );
+
+	if( agdb_test_malloc_attempts_before_fail != -1 )
+	{
+		agdb_test_malloc_attempts_before_fail = -1;
+
+		/* The data was read, free it so that it can be read again
+		 */
+		memory_free(
+		 ( (libagdb_internal_volume_information_t *) volume_information )->device_path );
+
+		( (libagdb_internal_volume_information_t *) volume_information )->device_path = NULL;
+	}
+	else
+	{
+		AGDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		AGDB_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		AGDB_TEST_ASSERT_IS_NULL(
+		 "device_path",
+		 ( (libagdb_internal_volume_information_t *) volume_information )->device_path );
+	}
+#if defined( OPTIMIZATION_DISABLED )
+
+	/* With optimization the compiler can remove the check of the memcpy return value
+	 */
+	( (libagdb_internal_volume_information_t *) volume_information )->device_path_size = 6;
+
+	agdb_test_memcpy_attempts_before_fail = 0;
+
+	result = libagdb_internal_volume_information_read_device_path_data(
+	          (libagdb_internal_volume_information_t *) volume_information,
+	          path_data,
+	          8,
+	          &error );
+
+	if( agdb_test_memcpy_attempts_before_fail != -1 )
+	{
+		agdb_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		AGDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		AGDB_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		AGDB_TEST_ASSERT_IS_NULL(
+		 "device_path",
+		 ( (libagdb_internal_volume_information_t *) volume_information )->device_path );
+
+		AGDB_TEST_ASSERT_EQUAL_UINT32(
+		 "device_path_size",
+		 (uint32_t) ( (libagdb_internal_volume_information_t *) volume_information )->device_path_size,
+		 (uint32_t) 0 );
+	}
+#endif /* defined( OPTIMIZATION_DISABLED ) */
+#endif /* defined( HAVE_AGDB_TEST_MEMORY ) */
+
 	/* Clean up
 	 */
 	result = libagdb_internal_volume_information_free(

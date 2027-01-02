@@ -48,6 +48,58 @@ int agdb_test_get_wide_source(
 
 #endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
 
+typedef struct agdb_test_bfio_io_handle agdb_test_bfio_io_handle_t;
+
+struct agdb_test_bfio_io_handle
+{
+	/* The data
+	 */
+	const uint8_t *data;
+
+	/* The data size
+	 */
+	size_t data_size;
+
+	/* The current offset
+	 */
+	off64_t current_offset;
+
+	/* Value to indicate the IO handle is open
+	 */
+	int is_open;
+
+	/* Value to indicate the open function fails
+	 */
+	int open_fails;
+
+	/* Value to indicate the close function fails
+	 */
+	int close_fails;
+
+	/* Value to indicate the is open function fails
+	 */
+	int is_open_fails;
+
+	/* Value to indicate the get size function fails
+	 */
+	int get_size_fails;
+
+	/* The number of reads before the read function fails, -1 to never fail
+	 */
+	int number_of_reads_before_fail;
+
+	/* The number of seeks before the seek function fails, -1 to never fail
+	 */
+	int number_of_seeks_before_fail;
+};
+
+int agdb_test_bfio_io_handle_initialize(
+     libbfio_handle_t **file_io_handle,
+     agdb_test_bfio_io_handle_t *io_handle,
+     const uint8_t *data,
+     size_t data_size,
+     libcerror_error_t **error );
+
 int agdb_test_open_file_io_handle(
      libbfio_handle_t **file_io_handle,
      uint8_t *data,

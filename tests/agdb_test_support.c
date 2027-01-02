@@ -914,6 +914,298 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libagdb_check_file_signature_file_io_handle function with a file IO handle that fails
+ * Returns 1 if successful or 0 if not
+ */
+int agdb_test_check_file_signature_file_io_handle_with_failing_io(
+     void )
+{
+	uint8_t data[ 12 ]               = { 0x0e, 0x00, 0x00, 0x00, 0x0c, 0x00, 0x00, 0x00, 0x0c, 0x00, 0x00, 0x00 };
+
+	agdb_test_bfio_io_handle_t io_handle;
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	int result                       = 0;
+	int test_number                  = 0;
+
+	/* Initialize test
+	 */
+	result = agdb_test_bfio_io_handle_initialize(
+	          &file_io_handle,
+	          &io_handle,
+	          data,
+	          12,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test get size failing, which must be done first since libbfio caches the size
+	 */
+	io_handle.get_size_fails = 1;
+
+	result = libagdb_check_file_signature_file_io_handle(
+	          file_io_handle,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle.get_size_fails = 0;
+	io_handle.is_open        = 0;
+
+	/* Test regular cases
+	 */
+	result = libagdb_check_file_signature_file_io_handle(
+	          file_io_handle,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "io_handle.is_open",
+	 io_handle.is_open,
+	 0 );
+
+	/* Test error cases: is open, open, read and close failing
+	 */
+	for( test_number = 0;
+	     test_number < 4;
+	     test_number++ )
+	{
+		io_handle.is_open                     = 0;
+		io_handle.is_open_fails               = (int) ( test_number == 0 );
+		io_handle.open_fails                  = (int) ( test_number == 1 );
+		io_handle.number_of_reads_before_fail = ( test_number == 2 ) ? 0 : -1;
+		io_handle.close_fails                 = (int) ( test_number == 3 );
+
+		result = libagdb_check_file_signature_file_io_handle(
+		          file_io_handle,
+		          &error );
+
+		AGDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		AGDB_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	io_handle.close_fails = 0;
+
+	/* Clean up
+	 */
+	result = libbfio_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_AGDB_TEST_MEMORY )
+
+/* Tests the libagdb_check_file_signature function with failing malloc
+ * Returns 1 if successful or 0 if not
+ */
+int agdb_test_check_file_signature_with_failing_memory(
+     const system_character_t *source )
+{
+	char narrow_source[ 256 ];
+
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+	int test_number          = 0;
+
+	/* Initialize test
+	 */
+	result = agdb_test_get_narrow_source(
+	          source,
+	          narrow_source,
+	          256,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	AGDB_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test every allocation failing until the check succeeds
+	 */
+	for( test_number = 0;
+	     test_number < 1024;
+	     test_number++ )
+	{
+		agdb_test_malloc_attempts_before_fail = test_number;
+
+		result = libagdb_check_file_signature(
+		          narrow_source,
+		          &error );
+
+		if( agdb_test_malloc_attempts_before_fail != -1 )
+		{
+			agdb_test_malloc_attempts_before_fail = -1;
+
+			break;
+		}
+		AGDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		AGDB_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	AGDB_TEST_ASSERT_NOT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	AGDB_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+
+/* Tests the libagdb_check_file_signature_wide function with failing malloc
+ * Returns 1 if successful or 0 if not
+ */
+int agdb_test_check_file_signature_wide_with_failing_memory(
+     const system_character_t *source )
+{
+	wchar_t wide_source[ 256 ];
+
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+	int test_number          = 0;
+
+	/* Initialize test
+	 */
+	result = agdb_test_get_wide_source(
+	          source,
+	          wide_source,
+	          256,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	AGDB_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test every allocation failing until the check succeeds
+	 */
+	for( test_number = 0;
+	     test_number < 1024;
+	     test_number++ )
+	{
+		agdb_test_malloc_attempts_before_fail = test_number;
+
+		result = libagdb_check_file_signature_wide(
+		          wide_source,
+		          &error );
+
+		if( agdb_test_malloc_attempts_before_fail != -1 )
+		{
+			agdb_test_malloc_attempts_before_fail = -1;
+
+			break;
+		}
+		AGDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		AGDB_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	AGDB_TEST_ASSERT_NOT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	AGDB_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+#endif /* defined( HAVE_AGDB_TEST_MEMORY ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1013,6 +1305,28 @@ int main(
 	 source );
 
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
+
+	AGDB_TEST_RUN(
+	 "libagdb_check_file_signature_file_io_handle with failing IO",
+	 agdb_test_check_file_signature_file_io_handle_with_failing_io );
+
+#if defined( HAVE_AGDB_TEST_MEMORY )
+
+	AGDB_TEST_RUN_WITH_ARGS(
+	 "libagdb_check_file_signature with failing memory",
+	 agdb_test_check_file_signature_with_failing_memory,
+	 source );
+
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+
+	AGDB_TEST_RUN_WITH_ARGS(
+	 "libagdb_check_file_signature_wide with failing memory",
+	 agdb_test_check_file_signature_wide_with_failing_memory,
+	 source );
+
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+#endif /* defined( HAVE_AGDB_TEST_MEMORY ) */
 
 	if( created_temp_file != 0 )
 	{

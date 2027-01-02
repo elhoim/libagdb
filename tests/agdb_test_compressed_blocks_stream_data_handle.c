@@ -717,6 +717,193 @@ on_error:
 	return( 0 );
 }
 
+/* Reads element data without setting a value
+ * Callback for the compressed blocks list
+ * Returns 1 if successful or -1 on error
+ */
+int agdb_test_compressed_blocks_stream_data_handle_read_empty_element_data(
+     intptr_t *data_handle AGDB_TEST_ATTRIBUTE_UNUSED,
+     intptr_t *file_io_handle,
+     libfdata_list_element_t *element,
+     libfdata_cache_t *cache,
+     int element_file_index AGDB_TEST_ATTRIBUTE_UNUSED,
+     off64_t element_offset AGDB_TEST_ATTRIBUTE_UNUSED,
+     size64_t element_size AGDB_TEST_ATTRIBUTE_UNUSED,
+     uint32_t element_flags AGDB_TEST_ATTRIBUTE_UNUSED,
+     uint8_t read_flags AGDB_TEST_ATTRIBUTE_UNUSED,
+     libcerror_error_t **error )
+{
+	AGDB_TEST_UNREFERENCED_PARAMETER( data_handle )
+	AGDB_TEST_UNREFERENCED_PARAMETER( element_file_index )
+	AGDB_TEST_UNREFERENCED_PARAMETER( element_offset )
+	AGDB_TEST_UNREFERENCED_PARAMETER( element_size )
+	AGDB_TEST_UNREFERENCED_PARAMETER( element_flags )
+	AGDB_TEST_UNREFERENCED_PARAMETER( read_flags )
+
+	return( libfdata_list_element_set_element_value(
+	         element,
+	         file_io_handle,
+	         cache,
+	         NULL,
+	         NULL,
+	         LIBFDATA_LIST_ELEMENT_VALUE_FLAG_NON_MANAGED,
+	         error ) );
+}
+
+/* Tests the libagdb_compressed_blocks_stream_data_handle_read_segment_data function
+ * with a list element that has no value
+ * Returns 1 if successful or 0 if not
+ */
+int agdb_test_compressed_blocks_stream_data_handle_read_segment_data_without_value(
+     void )
+{
+	uint8_t segment_data[ 16 ];
+
+	libagdb_compressed_blocks_stream_data_handle_t *data_handle = NULL;
+	libcerror_error_t *error                                    = NULL;
+	libfcache_cache_t *cache                                    = NULL;
+	libfdata_list_t *list                                       = NULL;
+	ssize_t read_count                                          = 0;
+	int element_index                                           = 0;
+	int result                                                  = 0;
+
+	/* Initialize test
+	 */
+	result = libfdata_list_initialize(
+	          &list,
+	          NULL,
+	          NULL,
+	          NULL,
+	          (int (*)(intptr_t *, intptr_t *, libfdata_list_element_t *, libfdata_cache_t *, int, off64_t, size64_t, uint32_t, uint8_t, libcerror_error_t **)) &agdb_test_compressed_blocks_stream_data_handle_read_empty_element_data,
+	          NULL,
+	          LIBFDATA_DATA_HANDLE_FLAG_NON_MANAGED,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfdata_list_append_element_with_mapped_size(
+	          list,
+	          &element_index,
+	          0,
+	          0,
+	          16,
+	          0,
+	          16,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfcache_cache_initialize(
+	          &cache,
+	          16,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libagdb_compressed_blocks_stream_data_handle_initialize(
+	          &data_handle,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	data_handle->compressed_blocks_list  = list;
+	data_handle->compressed_blocks_cache = cache;
+
+	/* Test error cases
+	 */
+	read_count = libagdb_compressed_blocks_stream_data_handle_read_segment_data(
+	              data_handle,
+	              NULL,
+	              0,
+	              0,
+	              segment_data,
+	              16,
+	              0,
+	              0,
+	              &error );
+
+	AGDB_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libagdb_compressed_blocks_stream_data_handle_free(
+	          &data_handle,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfcache_cache_free(
+	          &cache,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfdata_list_free(
+	          &list,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( data_handle != NULL )
+	{
+		libagdb_compressed_blocks_stream_data_handle_free(
+		 &data_handle,
+		 NULL );
+	}
+	if( cache != NULL )
+	{
+		libfcache_cache_free(
+		 &cache,
+		 NULL );
+	}
+	if( list != NULL )
+	{
+		libfdata_list_free(
+		 &list,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* Tests the libagdb_compressed_blocks_stream_data_handle_seek_segment_offset function
  * Returns 1 if successful or 0 if not
  */
@@ -879,6 +1066,10 @@ int main(
 	AGDB_TEST_RUN(
 	 "libagdb_compressed_blocks_stream_data_handle_read_segment_data",
 	 agdb_test_compressed_blocks_stream_data_handle_read_segment_data );
+
+	AGDB_TEST_RUN(
+	 "libagdb_compressed_blocks_stream_data_handle_read_segment_data without value",
+	 agdb_test_compressed_blocks_stream_data_handle_read_segment_data_without_value );
 
 	AGDB_TEST_RUN(
 	 "libagdb_compressed_blocks_stream_data_handle_seek_segment_offset",
