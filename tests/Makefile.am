@@ -426,6 +426,7 @@ agdb_test_tools_info_handle_LDADD = \
 
 agdb_test_tools_output_SOURCES = \
 	../agdbtools/agdbtools_output.c ../agdbtools/agdbtools_output.h \
+	agdb_test_function_hooks.c agdb_test_function_hooks.h \
 	agdb_test_libcerror.h \
 	agdb_test_macros.h \
 	agdb_test_memory.h \
@@ -439,6 +440,7 @@ agdb_test_tools_output_LDADD = \
 
 agdb_test_tools_signal_SOURCES = \
 	../agdbtools/agdbtools_signal.c ../agdbtools/agdbtools_signal.h \
+	agdb_test_function_hooks.c agdb_test_function_hooks.h \
 	agdb_test_libcerror.h \
 	agdb_test_macros.h \
 	agdb_test_memory.h \

@@ -1,7 +1,7 @@
 /*
  * Tools output functions test program
  *
- * Copyright (C) 2014-2026, Joachim Metz <joachim.metz@gmail.com>
+ * Copyright (C) 2014-2027, Joachim Metz <joachim.metz@gmail.com>
  *
  * Refer to AUTHORS for acknowledgements.
  *
@@ -21,9 +21,15 @@
 
 #include <common.h>
 #include <file_stream.h>
+#include <memory.h>
+#include <narrow_string.h>
 #include <types.h>
 
 #include <stdio.h>
+
+#if defined( __clang_analyzer__ )
+#include <errno.h>
+#endif
 
 #if defined( HAVE_IO_H ) || defined( WINAPI )
 #include <io.h>
@@ -33,70 +39,12 @@
 #include <stdlib.h>
 #endif
 
-#if defined( HAVE_GNU_DL_DLSYM ) && defined( __GNUC__ )
-#if !defined( __USE_GNU )
-#define __USE_GNU
-#define AGDB_TEST_DEFINITION_GNU
-#endif
-
-#include <dlfcn.h>
-
-#if defined( AGDB_TEST_DEFINITION_GNU )
-#undef __USE_GNU
-#undef AGDB_TEST_DEFINITION_GNU
-#endif
-#endif /* defined( HAVE_GNU_DL_DLSYM ) && defined( __GNUC__ ) */
-
+#include "agdb_test_function_hooks.h"
 #include "agdb_test_libcerror.h"
 #include "agdb_test_macros.h"
-#include "agdb_test_memory.h"
 #include "agdb_test_unused.h"
 
 #include "../agdbtools/agdbtools_output.h"
-
-#if defined( HAVE_AGDB_TEST_MEMORY )
-
-static int (*agdb_test_real_setvbuf)(FILE *, char *, int, size_t) = NULL;
-int agdb_test_setvbuf_attempts_before_fail                        = -1;
-
-/* Custom setvbuf for testing error cases
- * Returns 0 if successful or non-zero on error
- */
-int setvbuf(
-     FILE *stream,
-     char *buffer,
-     int mode,
-     size_t size )
-{
-	if( agdb_test_real_setvbuf == NULL )
-	{
-		agdb_test_real_setvbuf = dlsym(
-		                          RTLD_NEXT,
-		                          "setvbuf" );
-
-		if( agdb_test_real_setvbuf == NULL )
-		{
-			return( -1 );
-		}
-	}
-	if( agdb_test_setvbuf_attempts_before_fail == 0 )
-	{
-		agdb_test_setvbuf_attempts_before_fail = -1;
-
-		return( -1 );
-	}
-	else if( agdb_test_setvbuf_attempts_before_fail > 0 )
-	{
-		agdb_test_setvbuf_attempts_before_fail--;
-	}
-	return( agdb_test_real_setvbuf(
-	         stream,
-	         buffer,
-	         mode,
-	         size ) );
-}
-
-#endif /* defined( HAVE_AGDB_TEST_MEMORY ) */
 
 /* Tests the agdbtools_output_initialize function
  * Returns 1 if successful or 0 if not
@@ -107,12 +55,40 @@ int agdb_test_tools_output_initialize(
 	libcerror_error_t *error = NULL;
 	int result               = 0;
 
-#if defined( HAVE_AGDB_TEST_MEMORY )
+#if defined( HAVE_AGDB_TEST_FUNCTION_HOOKS )
 	int test_number          = 0;
 #endif
 
+	/* Test regular cases
+	 */
 	result = agdbtools_output_initialize(
 	          _IONBF,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	AGDB_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = agdbtools_output_initialize(
+	          _IOLBF,
+	          &error );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	AGDB_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = agdbtools_output_initialize(
+	          _IOFBF,
 	          &error );
 
 	AGDB_TEST_ASSERT_EQUAL_INT(
@@ -142,9 +118,25 @@ int agdb_test_tools_output_initialize(
 	libcerror_error_free(
 	 &error );
 
-#if defined( HAVE_AGDB_TEST_MEMORY )
+	result = agdbtools_output_initialize(
+	          42,
+	          &error );
 
-	/* Test agdbtools_output_initialize with setvbuf failing for stdout and for stderr
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_AGDB_TEST_FUNCTION_HOOKS )
+
+	/* Test agdbtools_output_initialize with setvbuf failing for stdout and stderr
 	 */
 	for( test_number = 0;
 	     test_number < 2;
@@ -175,7 +167,7 @@ int agdb_test_tools_output_initialize(
 			 &error );
 		}
 	}
-#endif /* defined( HAVE_AGDB_TEST_MEMORY ) */
+#endif /* defined( HAVE_AGDB_TEST_FUNCTION_HOOKS ) */
 
 	return( 1 );
 
@@ -194,32 +186,74 @@ on_error:
 int agdb_test_tools_output_copyright_fprint(
      void )
 {
-	FILE *stream = NULL;
+	char buffer[ 512 ];
 
-	/* Test invocation of function only
-	 */
-	stream = file_stream_open(
-	          "agdb_test_tools_output.log",
-	          FILE_STREAM_OPEN_WRITE );
+	FILE *stream        = NULL;
+	void *memset_result = NULL;
+	size_t read_count   = 0;
+	int result          = 0;
 
-	if( stream == NULL )
-	{
-		return( 0 );
-	}
-	agdbtools_output_copyright_fprint(
-	 stream );
-
-	/* Test invocation with a NULL stream
+	/* Test error cases
 	 */
 	agdbtools_output_copyright_fprint(
 	 NULL );
 
-	if( file_stream_close(
-	     stream ) != 0 )
-	{
-		return( 0 );
-	}
+	/* Test regular cases
+	 */
+	stream = tmpfile();
+
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "stream",
+	 stream );
+
+	agdbtools_output_copyright_fprint(
+	 stream );
+
+	rewind(
+	 stream );
+
+#if defined( __clang_analyzer__ )
+	(void) errno;
+	errno = 0;
+#endif
+	memset_result = memory_set(
+	                 buffer,
+	                 0,
+	                 sizeof( buffer ) );
+
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	read_count = file_stream_read(
+	              stream,
+	              buffer,
+	              sizeof( buffer ) - 1 );
+
+	AGDB_TEST_ASSERT_GREATER_THAN_INT(
+	 "read_count",
+	 (int) read_count,
+	 0 );
+
+	result = fclose(
+	          stream );
+
+	stream = NULL;
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
 	return( 1 );
+
+on_error:
+	if( stream != NULL )
+	{
+		fclose(
+		 stream );
+	}
+	return( 0 );
 }
 
 /* Tests the agdbtools_output_version_fprint function
@@ -228,38 +262,94 @@ int agdb_test_tools_output_copyright_fprint(
 int agdb_test_tools_output_version_fprint(
      void )
 {
-	FILE *stream = NULL;
+	char buffer[ 512 ];
 
-	/* Test invocation of function only
-	 */
-	stream = file_stream_open(
-	          "agdb_test_tools_output.log",
-	          FILE_STREAM_OPEN_WRITE );
+	FILE *stream        = NULL;
+	void *memset_result = NULL;
+	size_t read_count   = 0;
+	int result          = 0;
 
-	if( stream == NULL )
-	{
-		return( 0 );
-	}
-	agdbtools_output_version_fprint(
-	 stream,
-	 "agdbinfo" );
-
-	/* Test invocation with NULL arguments
+	/* Test error cases
 	 */
 	agdbtools_output_version_fprint(
 	 NULL,
-	 "agdbinfo" );
+	 NULL );
+
+	agdbtools_output_version_fprint(
+	 NULL,
+	 "test" );
+
+	/* Test regular cases
+	 */
+	stream = tmpfile();
+
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "stream",
+	 stream );
 
 	agdbtools_output_version_fprint(
 	 stream,
 	 NULL );
 
-	if( file_stream_close(
-	     stream ) != 0 )
-	{
-		return( 0 );
-	}
+	agdbtools_output_version_fprint(
+	 stream,
+	 "test" );
+
+	rewind(
+	 stream );
+
+#if defined( __clang_analyzer__ )
+	(void) errno;
+	errno = 0;
+#endif
+	memset_result = memory_set(
+	                 buffer,
+	                 0,
+	                 sizeof( buffer ) );
+
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	read_count = file_stream_read(
+	              stream,
+	              buffer,
+	              sizeof( buffer ) - 1 );
+
+	AGDB_TEST_ASSERT_GREATER_THAN_INT(
+	 "read_count",
+	 (int) read_count,
+	 0 );
+
+	result = narrow_string_compare(
+	          buffer,
+	          "test",
+	          4 );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = fclose(
+	          stream );
+
+	stream = NULL;
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
 	return( 1 );
+
+on_error:
+	if( stream != NULL )
+	{
+		fclose(
+		 stream );
+	}
+	return( 0 );
 }
 
 /* Tests the agdbtools_output_version_detailed_fprint function
@@ -268,38 +358,94 @@ int agdb_test_tools_output_version_fprint(
 int agdb_test_tools_output_version_detailed_fprint(
      void )
 {
-	FILE *stream = NULL;
+	char buffer[ 512 ];
 
-	/* Test invocation of function only
-	 */
-	stream = file_stream_open(
-	          "agdb_test_tools_output.log",
-	          FILE_STREAM_OPEN_WRITE );
+	FILE *stream        = NULL;
+	void *memset_result = NULL;
+	size_t read_count   = 0;
+	int result          = 0;
 
-	if( stream == NULL )
-	{
-		return( 0 );
-	}
-	agdbtools_output_version_detailed_fprint(
-	 stream,
-	 "agdbinfo" );
-
-	/* Test invocation with NULL arguments
+	/* Test error cases
 	 */
 	agdbtools_output_version_detailed_fprint(
 	 NULL,
-	 "agdbinfo" );
+	 NULL );
+
+	agdbtools_output_version_detailed_fprint(
+	 NULL,
+	 "test" );
+
+	/* Test regular cases
+	 */
+	stream = tmpfile();
+
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "stream",
+	 stream );
 
 	agdbtools_output_version_detailed_fprint(
 	 stream,
 	 NULL );
 
-	if( file_stream_close(
-	     stream ) != 0 )
-	{
-		return( 0 );
-	}
+	agdbtools_output_version_detailed_fprint(
+	 stream,
+	 "test" );
+
+	rewind(
+	 stream );
+
+#if defined( __clang_analyzer__ )
+	(void) errno;
+	errno = 0;
+#endif
+	memset_result = memory_set(
+	                 buffer,
+	                 0,
+	                 sizeof( buffer ) );
+
+	AGDB_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	read_count = file_stream_read(
+	              stream,
+	              buffer,
+	              sizeof( buffer ) - 1 );
+
+	AGDB_TEST_ASSERT_GREATER_THAN_INT(
+	 "read_count",
+	 (int) read_count,
+	 0 );
+
+	result = narrow_string_compare(
+	          buffer,
+	          "test",
+	          4 );
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = fclose(
+	          stream );
+
+	stream = NULL;
+
+	AGDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
 	return( 1 );
+
+on_error:
+	if( stream != NULL )
+	{
+		fclose(
+		 stream );
+	}
+	return( 0 );
 }
 
 /* The main program
@@ -319,23 +465,22 @@ int main(
 
 	AGDB_TEST_RUN(
 	 "agdbtools_output_initialize",
-	 agdb_test_tools_output_initialize )
+	 agdb_test_tools_output_initialize );
 
 	AGDB_TEST_RUN(
 	 "agdbtools_output_copyright_fprint",
-	 agdb_test_tools_output_copyright_fprint )
+	 agdb_test_tools_output_copyright_fprint );
 
 	AGDB_TEST_RUN(
 	 "agdbtools_output_version_fprint",
-	 agdb_test_tools_output_version_fprint )
+	 agdb_test_tools_output_version_fprint );
 
 	AGDB_TEST_RUN(
 	 "agdbtools_output_version_detailed_fprint",
-	 agdb_test_tools_output_version_detailed_fprint )
+	 agdb_test_tools_output_version_detailed_fprint );
 
 	return( EXIT_SUCCESS );
 
 on_error:
 	return( EXIT_FAILURE );
 }
-

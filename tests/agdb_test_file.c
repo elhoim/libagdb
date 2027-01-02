@@ -1,7 +1,7 @@
 /*
  * Library file type test program
  *
- * Copyright (C) 2014-2026, Joachim Metz <joachim.metz@gmail.com>
+ * Copyright (C) 2014-2027, Joachim Metz <joachim.metz@gmail.com>
  *
  * Refer to AUTHORS for acknowledgements.
  *
@@ -42,6 +42,8 @@
 
 #include "../libagdb/libagdb_file.h"
 
+#if defined( __GNUC__ ) && !defined( LIBAGDB_DLL_IMPORT )
+
 /* Valid Vista LZNT1 compressed AGDB file (182 bytes, MEMO)
  */
 static uint8_t agdb_test_file_compressed_vista_data[ 182 ] = {
@@ -57,6 +59,8 @@ static uint8_t agdb_test_file_compressed_vista_data[ 182 ] = {
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x00, 0x00, 0x00, 0x30, 0x00, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00,
 	0x00, 0x00, 0x00, 0x00, 0x06, 0x00 };
+
+#endif /* defined( __GNUC__ ) && !defined( LIBAGDB_DLL_IMPORT ) */
 
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER ) && SIZEOF_WCHAR_T != 2 && SIZEOF_WCHAR_T != 4
 #error Unsupported size of wchar_t

@@ -1,7 +1,7 @@
 /*
  * The internal extern definition
  *
- * Copyright (C) 2014-2026, Joachim Metz <joachim.metz@gmail.com>
+ * Copyright (C) 2014-2027, Joachim Metz <joachim.metz@gmail.com>
  *
  * Refer to AUTHORS for acknowledgements.
  *
@@ -26,14 +26,14 @@
 
 #if !defined( __CYGWIN__ ) && !defined( _WIN32 ) && defined( __has_attribute )
 #if __has_attribute( visibility )
-#define LIBAGDB_INTERNAL	__attribute__((visibility("hidden"))) extern
+#define LIBAGDB_INTERNAL			__attribute__((visibility("hidden"))) extern
 
 #else
-#define LIBAGDB_INTERNAL	extern
+#define LIBAGDB_INTERNAL			extern
 
 #endif /* __has_attribute( visibility ) */
 #else
-#define LIBAGDB_INTERNAL	extern
+#define LIBAGDB_INTERNAL			extern
 
 #endif /* !defined( __CYGWIN__ ) && !defined( _WIN32 ) && defined( __has_attribute ) */
 
@@ -44,10 +44,23 @@
 #include <libagdb/extern.h>
 
 #else
-#define LIBAGDB_EXTERN		/* extern */
-#define LIBAGDB_EXTERN_VARIABLE	LIBAGDB_INTERNAL
+#define LIBAGDB_EXTERN			/* extern */
+#define LIBAGDB_EXTERN_VARIABLE		LIBAGDB_INTERNAL
 
 #endif /* !defined( HAVE_LOCAL_LIBAGDB ) */
+
+#if defined( __clang__ ) && defined( __has_attribute )
+#if __has_attribute( ownership_holds )
+#define LIBAGDB_HOLDS_OWNERSHIP( index )	__attribute__((ownership_holds(malloc, index)))
+
+#else
+#define LIBAGDB_HOLDS_OWNERSHIP( index )
+
+#endif /* __has_attribute( ownership_holds ) */
+#else
+#define LIBAGDB_HOLDS_OWNERSHIP( index )
+
+#endif /* defined( __clang__ ) && defined( __has_attribute ) */
 
 #endif /* !defined( _LIBAGDB_INTERNAL_EXTERN_H ) */
 
